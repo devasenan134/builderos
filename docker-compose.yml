@@ -1,0 +1,34 @@
+# The BuilderOS server, plus an optional Syncthing node that keeps the workspace in sync
+# with your other machines:  docker compose --profile sync up -d --build
+# Both listen on localhost only. Settings come from .env (see .env.example).
+services:
+  builderos:
+    build: ./server
+    container_name: builderos
+    restart: unless-stopped
+    environment:
+      BUILDEROS_ROOT: /data
+      BUILDEROS_DOWNLOADS: /downloads
+      BUILDEROS_REQUIRE_ACCESS: "${BUILDEROS_REQUIRE_ACCESS:-0}"
+      TZ: "${TZ:-UTC}"       # due dates and "today" follow it
+    volumes:
+      - ${BUILDEROS_WORKSPACE:-./workspace}:/data
+      - ./downloads:/downloads:ro
+    ports:
+      - "127.0.0.1:8160:8160"
+    mem_limit: 256m
+
+  syncthing:
+    image: syncthing/syncthing:2
+    container_name: builderos-syncthing
+    profiles: [sync]
+    restart: unless-stopped
+    network_mode: host          # LAN discovery and direct connections
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      STGUIADDRESS: 127.0.0.1:8384
+    volumes:
+      - ./syncthing:/var/syncthing
+      - ${BUILDEROS_WORKSPACE:-./workspace}:/var/syncthing/Hermes
+    mem_limit: 256m
